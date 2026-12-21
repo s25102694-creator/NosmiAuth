@@ -1,23 +1,21 @@
 name: NosmiAuth
-version: 1.0
+version: '1.0'
 main: ru.nosmiworld.nosmiauth.NosmiAuth
-api-version: 1.21
-depend: [Vault]
+api-version: '1.21'
+softdepend: [Vault]
+
 commands:
   register:
     description: Регистрация аккаунта
-    aliases: [reg]
+    aliases: [reg, рег]
   login:
     description: Вход в аккаунт
-    aliases: [l, log]
+    aliases: [l, log, логин]
   changepassword:
-    description: Сменить пароль
+    description: Смена пароля
     aliases: [changepass, cp]
   logout:
-    description: Выйти из сессии
+    description: Выход из сессии
   baltop:
-    description: Топ 10 богачей сервера
-    aliases: [balancetop, moneytop]
-  nosmiauth:
-    description: Управление плагином (сброс пароля)
-    permission: nosmiauth.admin
+    description: Топ богачей сервера
+    aliases: [balancetop]
