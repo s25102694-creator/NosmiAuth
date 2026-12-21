@@ -1,0 +1,65 @@
+# Название сервера в заголовках
+server-name: "NosmiWorld"
+
+# Время на авторизацию в секундах
+auth-timeout: 60
+
+# Длительность сессии в часах (по устройству/IP)
+session-hours: 12
+
+# Минимальная и максимальная длина пароля
+min-password-length: 4
+max-password-length: 24
+
+# Боссбар при входе
+bossbar-text: "&#FF8C00Осталось времени: &#FF3333{time} сек."
+
+# Тайтлы по центру экрана
+titles:
+  register-title: "&#FFD700« &f&lЗарегистрируйся &#FFD700»"
+  register-subtitle: "&7/reg <Пароль>"
+  login-title: "&#FFD700« &f&lАвторизуйся &#FFD700»"
+  login-subtitle: "&7/login <Пароль>"
+  success-title: "&#55FF55« &f&lУспешный вход &#55FF55»"
+  success-subtitle: "&7Приятной игры на &#FFD700NosmiWorld&7!"
+
+messages:
+  register-chat: |
+    &8======&#FFD700« &f&lNosmiWorld &#FFD700»&8======
+    &fДобро пожаловать на &#FFD700NosmiWorld&f!
+    &#FFD700➥ &7Придумайте пароль: &#FFD700/reg <пароль>
+    &8==========================
+
+  login-chat: |
+    &8======&#FFD700« &f&lNosmiWorld &#FFD700»&8======
+    &fС возвращением на &#FFD700NosmiWorld&f!
+    &#FFD700➥ &7Введите пароль: &#FFD700/login <пароль>
+    &8==========================
+
+  session-restored: "&#55FF55[✔] &fСессия восстановлена! &7(Действует 12 часов для вашего устройства)"
+  already-logged: "&cВы уже авторизованы!"
+  already-registered: "&cЭтот аккаунт уже зарегистрирован! Используйте &e/login <пароль>"
+  not-registered: "&cВы ещё не зарегистрированы! Используйте &e/reg <пароль>"
+  wrong-password: "&cНеверный пароль! Попробуйте ещё раз."
+  pass-short: "&cПароль слишком короткий! Минимум &e{min} &cсимволов."
+  pass-long: "&cПароль слишком длинный! Максимум &e{max} &cсимволов."
+  reg-usage: "&cИспользование: /reg <пароль>"
+  login-usage: "&cИспользование: /login <пароль>"
+  reg-success: "&#55FF55[✔] &aВы успешно зарегистрировались! Сессия сохранена на 12 часов."
+  login-success: "&#55FF55[✔] &aВы успешно вошли в аккаунт!"
+  kick-timeout: "&#FF3333Время на авторизацию вышло!\n&7Перезайдите на сервер и введите пароль."
+  changepass-usage: "&cИспользование: /changepass <старый_пароль> <новый_пароль>"
+  changepass-success: "&#55FF55[✔] &aПароль успешно изменён!"
+  logout-success: "&#FFD700[!] &eВы вышли из аккаунта. Сессия сброшена."
+
+# Оформление /baltop (как на FunTime)
+baltop:
+  header: |
+    &8&m                                                
+     &#FFD700&l★ ТОП-10 БОГАЧЕЙ СЕРВЕРА ★
+    
+  line: " {rank} &f{player} &8— &#55FF55{balance} ✪"
+  footer: |
+    
+    &8&m                                                
+  empty: "&cНа сервере пока нет игроков с балансом."
