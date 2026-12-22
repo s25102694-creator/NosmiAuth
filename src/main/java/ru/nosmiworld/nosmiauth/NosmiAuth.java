@@ -74,7 +74,7 @@ public class NosmiAuth extends JavaPlugin implements Listener {
             }
         }.runTaskTimerAsynchronously(this, 100L, 3600L);
 
-        // Облегчённый таймер авторизации
+        // Облегчённый таймер авторизации с обновлением экрана (Title)
         new BukkitRunnable() {
             @Override
             public void run() {
@@ -95,11 +95,15 @@ public class NosmiAuth extends JavaPlugin implements Listener {
                         continue;
                     }
                     timers.put(id, left);
+
                     BossBar bar = bossBars.get(id);
                     if (bar != null) {
                         bar.setTitle(color(barTemplate.replace("{time}", String.valueOf(left))));
                         bar.setProgress(Math.max(0.0, Math.min(1.0, (double) left / maxTime)));
                     }
+
+                    // Поддерживаем Title на экране с нужной подсказкой
+                    sendAuthTitle(p);
                 }
             }
         }.runTaskTimer(this, 20L, 20L);
@@ -151,9 +155,14 @@ public class NosmiAuth extends JavaPlugin implements Listener {
         cachedBaltop.clear();
         cachedBaltop.addAll(lines);
     }
+
     @Override
     public boolean onCommand(CommandSender sender, Command cmd, String label, String[] args) {
         String name = cmd.getName().toLowerCase();
+        String usedLabel = label.toLowerCase();
+        if (usedLabel.contains(":")) {
+            usedLabel = usedLabel.substring(usedLabel.indexOf(":") + 1);
+        }
 
         if (name.equals("baltop")) {
             if (economy == null) {
@@ -175,30 +184,31 @@ public class NosmiAuth extends JavaPlugin implements Listener {
             sender.sendMessage("Только для игроков!");
             return true;
         }
+
         Player p = (Player) sender;
         String key = p.getName().toLowerCase();
 
-        if (name.equals("register")) {
+        // Обработка /register, /reg, /рег
+        if (name.equals("register") || usedLabel.equals("reg") || usedLabel.equals("рег")) {
             if (authenticated.contains(p.getUniqueId())) {
                 p.sendMessage(color(getConfig().getString("messages.already-logged", "&cВы уже вошли в аккаунт.")));
                 return true;
             }
             if (usersConfig.contains("users." + key + ".password")) {
-                p.sendMessage(color(getConfig().getString("messages.already-registered", "&cАккаунт уже зарегистрирован! Введите /login <пароль>")));
+                p.sendMessage(color("&#FFB700Аккаунт уже зарегистрирован! Введите &#FFD700&l/l (пароль)"));
                 return true;
             }
             int min = getConfig().getInt("min-password-length", 4);
             int max = getConfig().getInt("max-password-length", 24);
-            if (args.length < 2 || args[0].length() < min || args[0].length() > max) {
-                p.sendMessage(color(getConfig().getString("messages.invalid-password-length", "&cДлина пароля от {min} до {max} символов!")
-                        .replace("{min}", String.valueOf(min)).replace("{max}", String.valueOf(max))));
+            if (args.length < 1 || args[0].length() < min || args[0].length() > max) {
+                p.sendMessage(color("&#FF5555Длина пароля от " + min + " до " + max + " символов! Используйте: &#FFD700/reg (пароль)"));
                 return true;
             }
-            if (!args[0].equals(args[1])) {
+            // Если игрок ввел 2 аргумента, проверяем совпадение; если 1 аргумент — сразу регистрируем
+            if (args.length >= 2 && !args[0].equals(args[1])) {
                 p.sendMessage(color(getConfig().getString("messages.passwords-not-match", "&cПароли не совпадают!")));
                 return true;
             }
-
             usersConfig.set("users." + key + ".password", hash(args[0]));
             usersConfig.set("users." + key + ".ip", getIp(p));
             usersConfig.set("users." + key + ".signature", getDeviceSignature(p));
@@ -206,21 +216,22 @@ public class NosmiAuth extends JavaPlugin implements Listener {
             saveUsersAsync();
 
             completeAuth(p);
-            p.sendMessage(color(getConfig().getString("messages.register-success", "&aВы успешно зарегистрировались!")));
+            sendSuccessBox(p, "РЕГИСТРАЦИЯ УСПЕШНА!", "Добро пожаловать на &#FFD700&lNosmiWorld&#FFF3B0!");
             return true;
         }
 
-        if (name.equals("login")) {
+        // Обработка /login, /l, /log, /логин
+        if (name.equals("login") || usedLabel.equals("l") || usedLabel.equals("log") || usedLabel.equals("логин")) {
             if (authenticated.contains(p.getUniqueId())) {
                 p.sendMessage(color(getConfig().getString("messages.already-logged", "&cВы уже вошли в аккаунт.")));
                 return true;
             }
             if (!usersConfig.contains("users." + key + ".password")) {
-                p.sendMessage(color(getConfig().getString("messages.not-registered", "&cВы не зарегистрированы! Введите /reg <пароль> <пароль>")));
+                p.sendMessage(color("&#FFB700Вы не зарегистрированы! Введите &#FFD700&l/reg (пароль)"));
                 return true;
             }
             if (args.length < 1) {
-                p.sendMessage(color(getConfig().getString("messages.login-prompt", "&eВведите: /login <пароль>")));
+                p.sendMessage(color("&#FFB700Введите: &#FFD700&l/l (пароль)"));
                 return true;
             }
             String savedHash = usersConfig.getString("users." + key + ".password", "");
@@ -228,21 +239,23 @@ public class NosmiAuth extends JavaPlugin implements Listener {
                 p.sendMessage(color(getConfig().getString("messages.wrong-password", "&cНеверный пароль!")));
                 return true;
             }
-
             usersConfig.set("users." + key + ".ip", getIp(p));
             usersConfig.set("users." + key + ".signature", getDeviceSignature(p));
             usersConfig.set("users." + key + ".last-login", System.currentTimeMillis());
             saveUsersAsync();
 
             completeAuth(p);
-            p.sendMessage(color(getConfig().getString("messages.login-success", "&aУспешный вход!")));
+            sendSuccessBox(p, "УСПЕШНЫЙ ВХОД!", "Приятной игры на &#FFD700&lNosmiWorld&#FFF3B0!");
             return true;
         }
-
+        // Обработка /changepassword
         if (name.equals("changepassword")) {
-            if (!authenticated.contains(p.getUniqueId())) return true;
+            if (!authenticated.contains(p.getUniqueId())) {
+                sendAuthPrompt(p);
+                return true;
+            }
             if (args.length < 2) {
-                p.sendMessage(color(getConfig().getString("messages.changepass-usage", "&cИспользование: /changepassword <старый> <новый>")));
+                p.sendMessage(color(getConfig().getString("messages.changepass-usage", "&cИспользование: /changepassword (старый) (новый)")));
                 return true;
             }
             String savedHash = usersConfig.getString("users." + key + ".password", "");
@@ -253,44 +266,116 @@ public class NosmiAuth extends JavaPlugin implements Listener {
             int min = getConfig().getInt("min-password-length", 4);
             int max = getConfig().getInt("max-password-length", 24);
             if (args[1].length() < min || args[1].length() > max) {
-                p.sendMessage(color(getConfig().getString("messages.invalid-password-length", "&cДлина пароля от {min} до {max} символов!")
-                        .replace("{min}", String.valueOf(min)).replace("{max}", String.valueOf(max))));
+                p.sendMessage(color("&cНовый пароль должен быть от " + min + " до " + max + " символов!"));
                 return true;
             }
             usersConfig.set("users." + key + ".password", hash(args[1]));
             saveUsersAsync();
-            p.sendMessage(color(getConfig().getString("messages.changepass-success", "&aПароль успешно изменён!")));
+            p.sendMessage(color(getConfig().getString("messages.password-changed", "&aПароль успешно изменён!")));
             return true;
         }
 
+        // Обработка /logout
         if (name.equals("logout")) {
-            if (!authenticated.contains(p.getUniqueId())) return true;
+            if (!authenticated.contains(p.getUniqueId())) {
+                sendAuthPrompt(p);
+                return true;
+            }
+            authenticated.remove(p.getUniqueId());
             usersConfig.set("users." + key + ".last-login", 0L);
             saveUsersAsync();
-            authenticated.remove(p.getUniqueId());
-            startAuthProcess(p);
-            p.sendMessage(color(getConfig().getString("messages.logout-success", "&eВы вышли из сессии.")));
+            startAuthSession(p);
             return true;
         }
 
-        return false;
+        return true;
     }
-    @EventHandler(priority = EventPriority.HIGHEST)
+
+    private void startAuthSession(Player p) {
+        UUID id = p.getUniqueId();
+        authenticated.remove(id);
+        int maxTime = getConfig().getInt("auth-timeout", 60);
+        timers.put(id, maxTime);
+
+        BossBar oldBar = bossBars.remove(id);
+        if (oldBar != null) oldBar.removeAll();
+
+        String barText = color(getConfig().getString("bossbar-text", "&cОсталось: {time} сек.")
+                .replace("{time}", String.valueOf(maxTime)));
+        BossBar bar = Bukkit.createBossBar(barText, BarColor.YELLOW, BarStyle.SOLID);
+        bar.setProgress(1.0);
+        bar.addPlayer(p);
+        bossBars.put(id, bar);
+
+        sendAuthPrompt(p);
+    }
+
+    private void completeAuth(Player p) {
+        UUID id = p.getUniqueId();
+        authenticated.add(id);
+        timers.remove(id);
+
+        BossBar bar = bossBars.remove(id);
+        if (bar != null) bar.removeAll();
+
+        p.sendTitle("", "", 0, 5, 5);
+    }
+
+    // Вывод красивой золотой RGB-рамки в чат + Title на экран
+    private void sendAuthPrompt(Player p) {
+        boolean isRegistered = usersConfig.contains("users." + p.getName().toLowerCase() + ".password");
+        sendAuthTitle(p);
+
+        p.sendMessage(color("&#FFB700╔════════════════════════════════════╗"));
+        p.sendMessage(color("&#FFC300║      &#FFD700&lNOSMIWORLD &8| &#FFF3B0АВТОРИЗАЦИЯ      &#FFC300║"));
+        p.sendMessage(color("&#FFD000║                                    &#FFD000║"));
+        if (isRegistered) {
+            p.sendMessage(color("&#FFD700║  &#FFF3B0Аккаунт найден! Введите в чат:   &#FFD700║"));
+            p.sendMessage(color("&#FFE033║  &#FFB700➔ &#FFD700&l/l (пароль)                    &#FFE033║"));
+        } else {
+            p.sendMessage(color("&#FFD700║  &#FFF3B0Создайте аккаунт командой:      &#FFD700║"));
+            p.sendMessage(color("&#FFE033║  &#FFB700➔ &#FFD700&l/reg (пароль)                  &#FFE033║"));
+        }
+        p.sendMessage(color("&#FFEA66╚════════════════════════════════════╝"));
+    }
+
+    // Вывод надписи на экран (Title)
+    private void sendAuthTitle(Player p) {
+        boolean isRegistered = usersConfig.contains("users." + p.getName().toLowerCase() + ".password");
+        String mainTitle = isRegistered ? "&#FFB700&lВХОД В АККАУНТ" : "&#FFB700&lРЕГИСТРАЦИЯ";
+        String subTitle = isRegistered ? "&#FFF3B0Введите: &#FFD700/l (пароль)" : "&#FFF3B0Введите: &#FFD700/reg (пароль)";
+        p.sendTitle(color(mainTitle), color(subTitle), 0, 35, 5);
+    }
+
+    // Красивая рамка при успешном входе или регистрации
+    private void sendSuccessBox(Player p, String header, String text) {
+        p.sendMessage(color("&#FFB700╔════════════════════════════════════╗"));
+        p.sendMessage(color("&#FFC300║      &#FFD700&l" + header + "          &#FFC300║"));
+        p.sendMessage(color("&#FFD700║  &#FFF3B0" + text + "   &#FFD700║"));
+        p.sendMessage(color("&#FFEA66╚════════════════════════════════════╝"));
+    }
+
+    @EventHandler
     public void onJoin(PlayerJoinEvent e) {
         Player p = e.getPlayer();
         String key = p.getName().toLowerCase();
-        long sessionTimeout = getConfig().getLong("session-timeout-hours", 12) * 3_600_000L;
-        long lastLogin = usersConfig.getLong("users." + key + ".last-login", 0L);
-        String savedSig = usersConfig.getString("users." + key + ".signature", "");
-        String currentSig = getDeviceSignature(p);
 
-        if (sessionTimeout > 0 && (System.currentTimeMillis() - lastLogin) < sessionTimeout
-                && !savedSig.isEmpty() && savedSig.equals(currentSig)) {
-            authenticated.add(p.getUniqueId());
-            p.sendMessage(color(getConfig().getString("messages.session-restored", "&aСессия восстановлена автоматически!")));
-            return;
+        if (usersConfig.contains("users." + key + ".password")) {
+            long sessionTime = getConfig().getLong("session-timeout-minutes", 60) * 60_000L;
+            long lastLogin = usersConfig.getLong("users." + key + ".last-login", 0L);
+            String savedIp = usersConfig.getString("users." + key + ".ip", "");
+            String savedSig = usersConfig.getString("users." + key + ".signature", "");
+
+            if (sessionTime > 0
+                    && (System.currentTimeMillis() - lastLogin) < sessionTime
+                    && savedIp.equals(getIp(p))
+                    && savedSig.equals(getDeviceSignature(p))) {
+                authenticated.add(p.getUniqueId());
+                sendSuccessBox(p, "СЕССИЯ ВОССТАНОВЛЕНА", "Вы вошли автоматически! Удачной игры!");
+                return;
+            }
         }
-        startAuthProcess(p);
+        startAuthSession(p);
     }
 
     @EventHandler
@@ -302,80 +387,91 @@ public class NosmiAuth extends JavaPlugin implements Listener {
         if (bar != null) bar.removeAll();
     }
 
-    private void startAuthProcess(Player p) {
-        UUID id = p.getUniqueId();
-        authenticated.remove(id);
-        int maxTime = getConfig().getInt("auth-timeout", 60);
-        timers.put(id, maxTime);
+    // Разрешаем только /register, /reg, /рег и /login, /l, /log, /логин до авторизации
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onCommandPreprocess(PlayerCommandPreprocessEvent e) {
+        Player p = e.getPlayer();
+        if (authenticated.contains(p.getUniqueId())) return;
 
-        BossBar bar = bossBars.computeIfAbsent(id, k -> {
-            BossBar b = Bukkit.createBossBar("", BarColor.RED, BarStyle.SOLID);
-            b.addPlayer(p);
-            return b;
-        });
-        bar.setTitle(color(getConfig().getString("bossbar-text", "&cОсталось: {time} сек.").replace("{time}", String.valueOf(maxTime))));
-        bar.setProgress(1.0);
+        String rawCmd = e.getMessage().split(" ")[0].toLowerCase();
+        if (rawCmd.contains(":")) {
+            rawCmd = "/" + rawCmd.substring(rawCmd.indexOf(":") + 1);
+        }
 
-        String key = p.getName().toLowerCase();
-        boolean reg = usersConfig.contains("users." + key + ".password");
-        String title = color(getConfig().getString(reg ? "titles.login.title" : "titles.register.title", "&cАвторизация"));
-        String sub = color(getConfig().getString(reg ? "titles.login.subtitle" : "titles.register.subtitle", "&fВведите команду в чат"));
-        p.sendTitle(title, sub, 10, maxTime * 20, 10);
-        p.sendMessage(color(getConfig().getString(reg ? "messages.login-prompt" : "messages.register-prompt", "&eАвторизуйтесь!")));
+        List<String> allowed = Arrays.asList(
+                "/register", "/reg", "/рег",
+                "/login", "/l", "/log", "/логин"
+        );
+
+        if (!allowed.contains(rawCmd)) {
+            e.setCancelled(true);
+            sendAuthPrompt(p);
+        }
     }
 
-    private void completeAuth(Player p) {
-        UUID id = p.getUniqueId();
-        authenticated.add(id);
-        timers.remove(id);
-        BossBar bar = bossBars.remove(id);
-        if (bar != null) bar.removeAll();
-        p.resetTitle();
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onChat(AsyncPlayerChatEvent e) {
+        if (!authenticated.contains(e.getPlayer().getUniqueId())) {
+            e.setCancelled(true);
+            Bukkit.getScheduler().runTask(this, () -> sendAuthPrompt(e.getPlayer()));
+        }
     }
 
-    private String getDeviceSignature(Player p) {
-        String ip = getIp(p);
-        String brand = p.getClientBrandName() != null ? p.getClientBrandName() : "unknown";
-        int proto = p.getProtocolVersion();
-        return ip + "|" + brand + "|" + proto;
-    }
-
-    private String getIp(Player p) {
-        return p.getAddress() != null ? p.getAddress().getAddress().getHostAddress() : "127.0.0.1";
-    }
-
-    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    @EventHandler(priority = EventPriority.LOWEST)
     public void onMove(PlayerMoveEvent e) {
         if (authenticated.contains(e.getPlayer().getUniqueId())) return;
         Location from = e.getFrom();
         Location to = e.getTo();
-        if (to != null && (from.getBlockX() != to.getBlockX() || from.getBlockY() != to.getBlockY() || from.getBlockZ() != to.getBlockZ())) {
+        if (to != null && (from.getX() != to.getX() || from.getY() != to.getY() || from.getZ() != to.getZ())) {
             e.setTo(from);
         }
     }
 
-    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
-    public void onChat(AsyncPlayerChatEvent e) {
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onBreak(BlockBreakEvent e) {
         if (!authenticated.contains(e.getPlayer().getUniqueId())) e.setCancelled(true);
     }
 
-    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
-    public void onCommandPreprocess(PlayerCommandPreprocessEvent e) {
-        if (authenticated.contains(e.getPlayer().getUniqueId())) return;
-        String cmd = e.getMessage().toLowerCase().split(" ")[0];
-        List<String> allowed = Arrays.asList("/reg", "/register", "/l", "/log", "/login");
-        if (!allowed.contains(cmd)) {
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onPlace(BlockPlaceEvent e) {
+        if (!authenticated.contains(e.getPlayer().getUniqueId())) e.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onDrop(PlayerDropItemEvent e) {
+        if (!authenticated.contains(e.getPlayer().getUniqueId())) e.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onPickup(PlayerAttemptPickupItemEvent e) {
+        if (!authenticated.contains(e.getPlayer().getUniqueId())) e.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onInventoryClick(InventoryClickEvent e) {
+        if (e.getWhoClicked() instanceof Player && !authenticated.contains(e.getWhoClicked().getUniqueId())) {
             e.setCancelled(true);
-            e.getPlayer().sendMessage(color(getConfig().getString("messages.not-logged-in", "&cСначала войдите в аккаунт!")));
         }
     }
 
-    @EventHandler public void onBreak(BlockBreakEvent e) { if (!authenticated.contains(e.getPlayer().getUniqueId())) e.setCancelled(true); }
-    @EventHandler public void onPlace(BlockPlaceEvent e) { if (!authenticated.contains(e.getPlayer().getUniqueId())) e.setCancelled(true); }
-    @EventHandler public void onDrop(PlayerDropItemEvent e) { if (!authenticated.contains(e.getPlayer().getUniqueId())) e.setCancelled(true); }
-    @EventHandler public void onClick(InventoryClickEvent e) { if (e.getWhoClicked() instanceof Player p && !authenticated.contains(p.getUniqueId())) e.setCancelled(true); }
-    @EventHandler public void onDamage(EntityDamageEvent e) { if (e.getEntity() instanceof Player p && !authenticated.contains(p.getUniqueId())) e.setCancelled(true); }
-    @EventHandler public void onAttack(EntityDamageByEntityEvent e) { if (e.getDamager() instanceof Player p && !authenticated.contains(p.getUniqueId())) e.setCancelled(true); }
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onInteract(PlayerInteractEvent e) {
+        if (!authenticated.contains(e.getPlayer().getUniqueId())) e.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onDamage(EntityDamageEvent e) {
+        if (e.getEntity() instanceof Player && !authenticated.contains(e.getEntity().getUniqueId())) {
+            e.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onDamageByEntity(EntityDamageByEntityEvent e) {
+        if (e.getDamager() instanceof Player && !authenticated.contains(e.getDamager().getUniqueId())) {
+            e.setCancelled(true);
+        }
+    }
 
     private void setupEconomy() {
         if (Bukkit.getPluginManager().getPlugin("Vault") == null) return;
@@ -383,10 +479,45 @@ public class NosmiAuth extends JavaPlugin implements Listener {
         if (rsp != null) economy = rsp.getProvider();
     }
 
-    private String formatBalance(double val) {
-        DecimalFormatSymbols sym = new DecimalFormatSymbols(Locale.US);
-        sym.setGroupingSeparator('.');
-        return new DecimalFormat("#,##0", sym).format(val) + " $";
+    private synchronized void loadUsersSync() {
+        usersFile = new File(getDataFolder(), "users.yml");
+        if (!usersFile.exists()) {
+            usersFile.getParentFile().mkdirs();
+            try {
+                usersFile.createNewFile();
+            } catch (IOException ignored) {
+            }
+        }
+        usersConfig = YamlConfiguration.loadConfiguration(usersFile);
+    }
+
+    private void saveUsersAsync() {
+        if (saveQueued) return;
+        saveQueued = true;
+        Bukkit.getScheduler().runTaskLaterAsynchronously(this, () -> {
+            saveQueued = false;
+            saveUsersSync();
+        }, 40L);
+    }
+
+    private synchronized void saveUsersSync() {
+        if (usersFile == null) return;
+        try {
+            usersConfig.save(usersFile);
+        } catch (IOException e) {
+            getLogger().warning("Не удалось сохранить users.yml: " + e.getMessage());
+        }
+    }
+
+    private String getIp(Player p) {
+        return p.getAddress() != null && p.getAddress().getAddress() != null
+                ? p.getAddress().getAddress().getHostAddress()
+                : "unknown";
+    }
+
+    private String getDeviceSignature(Player p) {
+        String brand = p.getClientBrandName() != null ? p.getClientBrandName() : "vanilla";
+        return brand + ":" + p.getProtocolVersion();
     }
 
     private String hash(String input) {
@@ -397,44 +528,26 @@ public class NosmiAuth extends JavaPlugin implements Listener {
             for (byte b : bytes) sb.append(String.format("%02x", b));
             return sb.toString();
         } catch (Exception e) {
-            return input;
+            return Integer.toHexString(input.hashCode());
         }
+    }
+
+    private String formatBalance(double value) {
+        DecimalFormatSymbols symbols = new DecimalFormatSymbols(Locale.US);
+        symbols.setGroupingSeparator(' ');
+        DecimalFormat df = new DecimalFormat("#,##0.##", symbols);
+        return df.format(value);
     }
 
     private String color(String text) {
-        if (text == null || text.isEmpty()) return "";
-        Matcher m = HEX.matcher(text);
-        StringBuilder sb = new StringBuilder();
-        while (m.find()) {
-            String hex = m.group(1) != null ? m.group(1) : m.group(2);
-            m.appendReplacement(sb, ChatColor.of("#" + hex).toString());
+        if (text == null) return "";
+        Matcher matcher = HEX.matcher(text);
+        StringBuffer buffer = new StringBuffer();
+        while (matcher.find()) {
+            String hex = matcher.group(1) != null ? matcher.group(1) : matcher.group(2);
+            matcher.appendReplacement(buffer, ChatColor.of("#" + hex).toString());
         }
-        m.appendTail(sb);
-        return ChatColor.translateAlternateColorCodes('&', sb.toString());
-    }
-
-    private void loadUsersSync() {
-        usersFile = new File(getDataFolder(), "users.yml");
-        if (!usersFile.exists()) {
-            try { getDataFolder().mkdirs(); usersFile.createNewFile(); } catch (IOException ignored) {}
-        }
-        usersConfig = YamlConfiguration.loadConfiguration(usersFile);
-        updateBaltopCache();
-    }
-
-    private void saveUsersAsync() {
-        if (saveQueued) return;
-        saveQueued = true;
-        Bukkit.getScheduler().runTaskLaterAsynchronously(this, () -> {
-            saveQueued = false;
-            saveUsersSync();
-        }, 20L);
-    }
-
-    private synchronized void saveUsersSync() {
-        if (usersFile == null) return;
-        try {
-            usersConfig.save(usersFile);
-        } catch (IOException ignored) {}
+        matcher.appendTail(buffer);
+        return ChatColor.translateAlternateColorCodes('&', buffer.toString());
     }
 }
